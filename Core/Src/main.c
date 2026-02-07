@@ -22,8 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
-#include "FreeRTOS.h"
-#include "task.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -33,7 +32,10 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-void Task_Handler(void* prmtr);
+
+void defered_processing_task(void* prmtr);
+void vperiodic_task(void* prmtr);
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -45,6 +47,14 @@ void Task_Handler(void* prmtr);
 
 /* USER CODE BEGIN PV */
 #define DWT_CTRL	(*(volatile uint32_t*)0xE0001000)
+
+
+TaskHandle_t deferred_processing_task_handle, periodic_task_handle;
+
+SemaphoreHandle_t binary_semaphore_handle;
+SemaphoreHandle_t counting_semaphore_handle;
+
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -69,7 +79,7 @@ int main(void)
   /* USER CODE BEGIN 1 */
 
 	BaseType_t status;
-	TaskHandle_t Task1_Handle,Task2_Handle;
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -99,10 +109,19 @@ int main(void)
   SEGGER_UART_init(500000);
   SEGGER_SYSVIEW_Conf();
   //SEGGER_SYSVIEW_Start();
+#if (BINARY_SEMAPHORE_TEST == 1)
+  binary_semaphore_handle = xSemaphoreCreateBinary();
+#endif
 
-  status = xTaskCreate(Task_Handler,"TASK-1",200,"Hello FreeRTOS FROM TASK-1",2,&Task1_Handle);
+#if COUNTING_SEMAPHORE_TEST
+  counting_semaphore_handle = xSemaphoreCreateCounting(5,0);
+#endif
+
+#if ( (BINARY_SEMAPHORE_TEST == 1) || (COUNTING_SEMAPHORE_TEST == 1) )
+  status = xTaskCreate(defered_processing_task,"Deferred Processing Task",200,NULL,3,&deferred_processing_task_handle);
   configASSERT(status == pdPASS);
-  status = xTaskCreate(Task_Handler,"TASK-2",200,"Hello FreeRTOS FROM TASK-2",2,&Task2_Handle);
+#endif
+  status = xTaskCreate(vperiodic_task,"Periodic_task",200,NULL,1,&periodic_task_handle);
   configASSERT(status == pdPASS);
 
   vTaskStartScheduler();
@@ -207,24 +226,44 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 6, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
-void Task_Handler(void* prmtr)
+
+
+void defered_processing_task(void* prmtr)
 {
-	char msg[100];
-	TickType_t xLastWakeTime;
-	/* ulCount is declared volatile to ensure it is not optimized out. */
-	xLastWakeTime = xTaskGetTickCount();
 	while(1)
 	{
-		snprintf(msg,100,"%s \n",(char*)prmtr);
-		SEGGER_SYSVIEW_PrintfTarget(msg);
-		vTaskDelayUntil( &xLastWakeTime, pdMS_TO_TICKS( 100 ) );
-
+#if (BINARY_SEMAPHORE_TEST == 1)
+		xSemaphoreTake(binary_semaphore_handle, portMAX_DELAY);
+#endif
+#if COUNTING_SEMAPHORE_TEST
+		xSemaphoreTake(counting_semaphore_handle, portMAX_DELAY);
+#endif
+		SEGGER_SYSVIEW_PrintfTarget("interrupt_executed");
 	}
+}
+void vperiodic_task(void* prmtr)
+{
+	while(1)
+	{
+		SEGGER_SYSVIEW_PrintfTarget("periodic task: Before interrupt generated \n");
+		NVIC_SetPendingIRQ(EXTI15_10_IRQn);
+		SEGGER_SYSVIEW_PrintfTarget("periodic task: after interrupt generated \n");
+		 vTaskDelay( pdMS_TO_TICKS(500));
+	}
+}
+
+void deffered_function(void *pvParameter1, uint32_t ulParameter2)
+{
+	SEGGER_SYSVIEW_PrintfTarget("Executing Differed Function:%d \n",ulParameter2);
 }
 /* USER CODE END 4 */
 

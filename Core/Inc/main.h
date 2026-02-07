@@ -31,7 +31,10 @@ extern "C" {
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+#include "timers.h"
 /* USER CODE END Includes */
 
 /* Exported types ------------------------------------------------------------*/
@@ -51,14 +54,18 @@ extern "C" {
 
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
+void deffered_function(void *pvParameter1, uint32_t ulParameter2);
 
 /* USER CODE BEGIN EFP */
-
+#define BINARY_SEMAPHORE_TEST   0
+#define COUNTING_SEMAPHORE_TEST 0
+#define DAEMON_TASK_TEST		1
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
 #define B1_Pin GPIO_PIN_13
 #define B1_GPIO_Port GPIOC
+#define B1_EXTI_IRQn EXTI15_10_IRQn
 #define USART_TX_Pin GPIO_PIN_2
 #define USART_TX_GPIO_Port GPIOA
 #define USART_RX_Pin GPIO_PIN_3
@@ -74,6 +81,10 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN Private defines */
 
+
+
+extern SemaphoreHandle_t binary_semaphore_handle;
+extern SemaphoreHandle_t counting_semaphore_handle;
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus

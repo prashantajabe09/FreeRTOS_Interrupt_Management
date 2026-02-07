@@ -160,6 +160,37 @@ void DebugMon_Handler(void)
 /******************************************************************************/
 
 /**
+  * @brief This function handles EXTI line[15:10] interrupts.
+  */
+void EXTI15_10_IRQHandler(void)
+{
+  /* USER CODE BEGIN EXTI15_10_IRQn 0 */
+
+	BaseType_t xHigherPriorityTaskWoken;
+	xHigherPriorityTaskWoken = pdFALSE;
+	static uint32_t count = 0;
+#if BINARY_SEMAPHORE_TEST
+	xSemaphoreGiveFromISR(binary_semaphore_handle,&xHigherPriorityTaskWoken);
+#endif
+#if COUNTING_SEMAPHORE_TEST
+	xSemaphoreGiveFromISR(counting_semaphore_handle,&xHigherPriorityTaskWoken);
+	xSemaphoreGiveFromISR(counting_semaphore_handle,&xHigherPriorityTaskWoken);
+	xSemaphoreGiveFromISR(counting_semaphore_handle,&xHigherPriorityTaskWoken);
+#endif
+
+#if DAEMON_TASK_TEST
+	xTimerPendFunctionCallFromISR(deffered_function,NULL,count,&xHigherPriorityTaskWoken);
+	count++;
+#endif
+	 portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+  /* USER CODE END EXTI15_10_IRQn 0 */
+  HAL_GPIO_EXTI_IRQHandler(B1_Pin);
+  /* USER CODE BEGIN EXTI15_10_IRQn 1 */
+
+  /* USER CODE END EXTI15_10_IRQn 1 */
+}
+
+/**
   * @brief This function handles TIM6 global interrupt and DAC1, DAC2 underrun error interrupts.
   */
 void TIM6_DAC_IRQHandler(void)
